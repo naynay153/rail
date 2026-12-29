@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rail: reselling tracker</title>
+<meta name="claude:search" content="A phone reselling tracker with a monthly sales target, a daily tick list and a stock list with photos. Add items, mark them sold, and see when stock runs low. Styled like clothing swing tags.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+:root{--bg:#eef0f7;--card:#fff;--ink:#1b2050;--soft:#5d628a;--line:#cfd3e6;--hi:#d92f7a;--on:#fff;color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12142b;--card:#1d2042;--ink:#eef0ff;--soft:#a9aed6;--line:#383d6b;--hi:#ff6aa9;--on:#1b0b16;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#12142b;--card:#1d2042;--ink:#eef0ff;--soft:#a9aed6;--line:#383d6b;--hi:#ff6aa9;--on:#1b0b16;color-scheme:dark}
+:root{box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+*{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+main{max-width:30rem;margin:auto;padding:1rem}
+h2{font-size:1.15rem;margin:1.6rem 0 .6rem}
+.n{font-size:3.4rem;font-weight:800;line-height:1}
+.rail{display:grid;grid-template-columns:repeat(12,1fr);gap:3px;margin:.6rem 0}
+.rail i{height:2rem;border:2px solid var(--line);border-radius:6px 6px 2px 2px}
+.rail i.f{background:var(--hi);border-color:var(--hi)}
+.tag{background:var(--card);border:1px solid var(--line);border-radius:4px 14px 14px 4px;padding:.7rem;margin-bottom:.6rem}
+label.t{display:flex;gap:.7rem;align-items:center;min-height:2.6rem}
+input[type=checkbox]{width:1.4rem;height:1.4rem;accent-color:var(--hi)}
+input,button,.file{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:.55rem .7rem}
+button,.file{cursor:pointer}
+.go{background:var(--hi);color:var(--on);border-color:var(--hi);font-weight:700}
+.row{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center}
+.row input[type=text]{flex:1;min-width:8rem}
+.ph{display:flex;gap:.4rem;overflow-x:auto;margin:.5rem 0}
+.ph img{height:8rem;border-radius:8px}
+.s{color:var(--soft);font-size:.9rem}
+#warn{color:var(--hi);font-weight:700}
+</style>
+</head>
+<body>
+<main>
+<div><span class="n" id="count">0</span> of <span id="goal">12</span> sold this month</div>
+<div class="rail" id="rail"></div>
+<div class="s" id="pace"></div>
+<div class="row"><button id="plus">Add a sale</button><button id="minus">Remove a sale</button></div>
+
+<h2>Today’s list</h2>
+<div id="tasks"></div>
+<div class="row"><input type="text" id="task" placeholder="New task"><button id="addTask">Add task</button></div>
+
+<h2>Stock (<span id="n"></span>)</h2>
+<div id="warn"></div>
+<div class="row"><input type="text" id="name" placeholder="Item names, split by commas"><button class="go" id="add">Add item</button></div>
+<p><input type="text" id="find" placeholder="Search stock" style="width:100%"></p>
+<div id="stock"></div>
+<p class="s">Your ticks, stock and photos are saved on this phone only. They don’t sync with your Google Sheet.</p>
+</main>
+<script>
+const seed=[];
+const $=id=>document.getElementById(id);
+const d=new Date(),day=d.toDateString(),month=d.getFullYear()+'-'+d.getMonth();
+let S;try{S=JSON.parse(localStorage.getItem('rail'))}catch(e){}
+S=S||{sales:{},done:{},tasks:['List new items on Vinted','Reply to messages','Post sold parcels','Check my stock'],stock:seed.map((n,i)=>({id:'R'+(i+1),n}))};
+const save=()=>{try{localStorage.setItem('rail',JSON.stringify(S))}catch(e){alertLine('Couldn’t save on this phone.')}};
+const alertLine=t=>$('warn').textContent=t;
+let db;const open=new Promise(r=>{try{const q=indexedDB.open('rail',1);q.onupgradeneeded=()=>q.result.createObjectStore('p');q.onsuccess=()=>{db=q.result;r()};q.onerror=()=>r()}catch(e){r()}});
+const getP=id=>new Promise(r=>{if(!db)return r([]);const q=db.transaction('p').objectStore('p').get(id);q.onsuccess=()=>r(q.result||[]);q.onerror=()=>r([])});
+const setP=(id,v)=>new Promise(r=>{if(!db)return r(false);const t=db.transaction('p','readwrite');v?t.objectStore('p').put(v,id):t.objectStore('p').delete(id);t.oncomplete=()=>r(true);t.onerror=t.onabort=()=>r(false)});
+let dl=null,openId=null,armed=null;
+dl={save:({filename,data})=>{const a=el('a',{href:URL.createObjectURL(data),download:filename});a.click()}};
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+function el(tag,props,...kids){const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e}
+function target(){
+ const c=S.sales[month]||0,left=Math.max(0,12-c),days=new Date(d.getFullYear(),d.getMonth()+1,0).getDate()-d.getDate()+1;
+ $('count').textContent=c;
+ $('rail').replaceChildren(...Array.from({length:12},(_,i)=>el('i',{className:i<c?'f':''})));
+ $('pace').textContent=left?`${left} to go, ${days} day${days>1?'s':''} left including today`:'Target reached. Well done!';
+}
+function tasks(){
+ const done=S.done.day===day?S.done.list:[];
+ $('tasks').replaceChildren(...S.tasks.map(t=>{
+  const c=el('input',{type:'checkbox',checked:done.includes(t)});
+  c.onchange=()=>{S.done={day,list:c.checked?[...done,t]:done.filter(x=>x!==t)};save();tasks()};
+  return el('label',{className:'t tag'},c,t)}));
+}
+function shrink(f){return new Promise((ok,no)=>{const u=URL.createObjectURL(f),i=new Image();i.onload=()=>{const k=Math.min(1,1200/Math.max(i.width,i.height)),c=el('canvas',{width:i.width*k,height:i.height*k});c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.8))};i.onerror=no;i.src=u})}
+function stock(){
+ const n=S.stock.length;$('n').textContent=n;
+ alertLine(n<12?`Running low: ${n} left, under one month’s target.`:'');
+ const f=$('find').value.toLowerCase();
+ $('stock').replaceChildren(...S.stock.filter(x=>(x.id+' '+x.n).toLowerCase().includes(f)).map(x=>{
+  const head=el('button',{textContent:x.id+'  '+x.n,style:'width:100%;text-align:left;border:0;padding:.3rem 0'});
+  head.onclick=()=>{openId=openId===x.id?null:x.id;armed=null;stock()};
+  const card=el('div',{className:'tag'},head);
+  if(openId===x.id){
+   const ph=el('div',{className:'ph'});
+   getP(x.id).then(list=>list.forEach((src,i)=>{
+    const img=el('img',{src,alt:x.n+' photo '+(i+1)});
+    ph.append(img);
+    if(dl)img.onclick=async()=>{try{const b=await(await fetch(src).catch(()=>null))?.blob()||new Blob([Uint8Array.from(atob(src.split(',')[1]),c=>c.charCodeAt(0))],{type:'image/jpeg'});await dl.save({filename:x.id+'-'+(i+1)+'.jpg',data:b})}catch(e){}};
+   }));
+   const file=el('input',{type:'file',accept:'image/*',multiple:true,hidden:true});
+   file.onchange=async()=>{try{const add=[];for(const p of file.files)add.push(await shrink(p));if(await setP(x.id,[...await getP(x.id),...add]))stock();else alertLine('Photo didn’t save. Your phone may be full.')}catch(e){alertLine('That photo couldn’t be read. Try a JPG.')}};
+   const gone=async sold=>{if(sold){S.sales[month]=(S.sales[month]||0)+1}S.stock=S.stock.filter(y=>y!==x);save();await setP(x.id);target();stock()};
+   const sold=el('button',{className:'go',textContent:'Mark as sold',onclick:()=>gone(true)});
+   const del=el('button',{textContent:armed===x.id?'Tap again to delete':'Delete item',onclick:()=>{if(armed===x.id)gone(false);else{armed=x.id;stock()}}});
+   card.append(ph,el('div',{className:'s',textContent:'Tap or press and hold a photo to save it.'}),el('div',{className:'row'},el('label',{className:'file'},'Add photos',file),sold,del));
+  }
+  return card}));
+}
+$('plus').onclick=()=>{S.sales[month]=(S.sales[month]||0)+1;save();target()};
+$('minus').onclick=()=>{S.sales[month]=Math.max(0,(S.sales[month]||0)-1);save();target()};
+$('addTask').onclick=()=>{const v=$('task').value.trim();if(v&&!S.tasks.includes(v)){S.tasks.push(v);$('task').value='';save();tasks()}};
+$('add').onclick=()=>{for(const v of $('name').value.split(',').map(s=>s.trim()).filter(Boolean)){const max=Math.max(0,...S.stock.map(x=>+x.id.slice(1)),S.last||0,seed.length);S.last=max+1;S.stock.unshift({id:'R'+S.last,n:v});openId='R'+S.last;}$('name').value='';save();stock()};
+$('find').oninput=stock;
+target();tasks();open.then(stock);
+</script>
+</body>
+</html>
