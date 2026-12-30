@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rail: reselling tracker</title>
+<meta name="claude:search" content="A phone reselling tracker with a monthly sales target, a daily tick list and a stock list with photos. Add items, mark them sold, and see when stock runs low. Styled like clothing swing tags.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+:root{--bg:#eef0f7;--card:#fff;--ink:#1b2050;--soft:#5d628a;--line:#cfd3e6;--hi:#d92f7a;--on:#fff;color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12142b;--card:#1d2042;--ink:#eef0ff;--soft:#a9aed6;--line:#383d6b;--hi:#ff6aa9;--on:#1b0b16;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#12142b;--card:#1d2042;--ink:#eef0ff;--soft:#a9aed6;--line:#383d6b;--hi:#ff6aa9;--on:#1b0b16;color-scheme:dark}
+:root{box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+*{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+main{max-width:30rem;margin:auto;padding:1rem}
+h2{font-size:1.15rem;margin:1.6rem 0 .6rem}
+.n{font-size:3.4rem;font-weight:800;line-height:1}
+.rail{display:grid;grid-template-columns:repeat(12,1fr);gap:3px;margin:.6rem 0}
+.rail i{height:2rem;border:2px solid var(--line);border-radius:6px 6px 2px 2px}
+.rail i.f{background:var(--hi);border-color:var(--hi)}
+.tag{padding:.45rem .7rem!important;margin-bottom:.4rem!important}
+.badge{white-space:nowrap}
+summary{cursor:pointer;padding:.3rem 0;list-style:none}
+summary::-webkit-details-marker{display:none}
+.tag{background:var(--card);border:1px solid var(--line);border-radius:4px 14px 14px 4px;padding:.7rem;margin-bottom:.6rem}
+label.t{display:flex;gap:.7rem;align-items:center;min-height:2.6rem}
+input[type=checkbox]{width:1.4rem;height:1.4rem;accent-color:var(--hi)}
+input,button,.file{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:.55rem .7rem}
+button,.file{cursor:pointer}
+.go{background:var(--hi);color:var(--on);border-color:var(--hi);font-weight:700}
+.row{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center}
+.row input[type=text]{flex:1;min-width:8rem}
+.ph{display:flex;gap:.4rem;overflow-x:auto;margin:.5rem 0}
+.ph img{height:8rem;border-radius:8px}
+.s{color:var(--soft);font-size:.9rem}
+#warn{color:var(--hi);font-weight:700}
+main{padding-bottom:6rem}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0)}
+nav button{flex:1;border:0;border-radius:0;padding:1rem .3rem;color:var(--soft)}
+nav button[aria-current=true]{color:var(--hi);font-weight:700;box-shadow:inset 0 3px var(--hi)}
+#rack{display:flex;justify-content:center;background:var(--card);border:5px solid var(--ink);border-width:5px 5px 0;border-radius:10px 10px 0 0;margin:.5rem .6rem 2.4rem;padding:0 .3rem;height:8.3rem;position:relative;align-items:flex-start}
+#rack::after{content:"";position:absolute;left:-14px;right:-14px;bottom:-5px;height:6px;border-radius:3px;background:var(--ink)}
+#rack::before{content:"";position:absolute;left:-10px;right:-10px;bottom:-17px;height:12px;background:radial-gradient(circle 6px at 6px 6px,var(--ink) 98%,transparent) left/12px 12px no-repeat,radial-gradient(circle 6px at 6px 6px,var(--ink) 98%,transparent) right/12px 12px no-repeat}
+#rack span{flex:1 1 0;max-width:1.8rem;min-width:0;display:flex;justify-content:center;color:var(--ink)}
+#rack span:nth-child(3n+2){color:var(--soft)}
+#rack span:nth-child(3n){color:#8f95bd}
+#rack svg{flex:none;width:3.3rem;height:6rem;stroke:var(--card);stroke-width:1.5;transform:skewY(16deg) scaleX(.48);transform-origin:50% 0}
+select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:.55rem}
+.m{display:flex;justify-content:space-between}
+.yes{background:#1e7d3c;border-color:#1e7d3c;color:#fff;font-weight:700}
+.no{background:#c62828;border-color:#c62828;color:#fff;font-weight:700}
+.badge{display:inline-block;font-size:.85rem;font-weight:700;border-radius:99px;padding:.1rem .6rem;border:2px dashed var(--hi);color:var(--hi)}
+.badge.on{border:2px solid #1e7d3c;background:#1e7d3c;color:#fff}
+input[type=number]{width:8rem}
+button[aria-pressed=true]{border-color:var(--hi);color:var(--hi);font-weight:700}
+</style>
+</head>
+<body>
+<main>
+<section id="home">
+<div><span class="n" id="count">0</span> of <span id="goal">12</span> sold this month</div>
+<div class="rail" id="rail"></div>
+<div class="s" id="pace"></div>
+<div class="row"><button id="plus">Add a sale</button><button id="minus">Remove a sale</button></div>
+
+<h2>Today’s list</h2>
+<div id="tasks"></div>
+<div class="row"><input type="text" id="task" placeholder="New task"><button id="addTask">Add task</button></div>
+
+<h2>Progress</h2>
+<div class="row"><button id="gs" aria-pressed="true">Sales</button><button id="gp" aria-pressed="false">Profit</button></div>
+<div class="tag" style="margin-top:.6rem"><svg id="graph" viewBox="0 0 320 150" role="img" style="width:100%;display:block"></svg><div class="s" id="key"></div></div>
+</section>
+<section id="shelf" hidden>
+<div id="rack" role="img"></div>
+<h2>Stock (<span id="n"></span>)</h2>
+<div id="warn"></div>
+<details class="tag"><summary><b>Add item</b></summary><div class="row" style="margin-top:.6rem"><input type="text" id="name" placeholder="Item names, split by commas"><select id="type" aria-label="Type of item"><option>Bottoms</option><option>Tops</option><option>Jackets</option><option>Other</option></select><input type="number" id="cost" min="0" step="0.01" inputmode="decimal" placeholder="Cost £"><button class="go" id="add">Add item</button></div></details>
+<p><input type="text" id="find" placeholder="Search stock" style="width:100%"></p>
+<div class="s" id="unlisted"></div>
+<div id="stock"></div>
+<p class="s">Your ticks, stock and photos are saved on this phone only. They don’t sync with your Google Sheet.</p>
+</section>
+<section id="months" hidden><h2>Sales by month</h2><div id="sum"></div><h2>Backup</h2><div class="row"><button id="backup">Save backup</button><label class="file">Restore backup<input type="file" id="restore" accept=".json,application/json" hidden></label></div><p class="s" id="msg">Restoring replaces what’s in the app now.</p></section>
+</main>
+<nav><button data-t="home" aria-current="true">Sales</button><button data-t="shelf">Stock</button><button data-t="months">Months</button></nav>
+<script>
+const seed=[];
+const $=id=>document.getElementById(id);
+const d=new Date(),day=d.toDateString(),month=d.getFullYear()+'-'+d.getMonth();
+let S;try{S=JSON.parse(localStorage.getItem('rail'))}catch(e){}
+S=S||{sales:{},done:{},tasks:['List new items on Vinted','Reply to messages','Post sold parcels','Check my stock'],stock:seed.map((n,i)=>({id:'R'+(i+1),n}))};
+const save=()=>{try{localStorage.setItem('rail',JSON.stringify(S))}catch(e){alertLine('Couldn’t save on this phone.')}};
+const alertLine=t=>$('warn').textContent=t;
+let db;const open=new Promise(r=>{try{const q=indexedDB.open('rail',1);q.onupgradeneeded=()=>q.result.createObjectStore('p');q.onsuccess=()=>{db=q.result;r()};q.onerror=()=>r()}catch(e){r()}});
+const getP=id=>new Promise(r=>{if(!db)return r([]);const q=db.transaction('p').objectStore('p').get(id);q.onsuccess=()=>r(q.result||[]);q.onerror=()=>r([])});
+const setP=(id,v)=>new Promise(r=>{if(!db)return r(false);const t=db.transaction('p','readwrite');v?t.objectStore('p').put(v,id):t.objectStore('p').delete(id);t.oncomplete=()=>r(true);t.onerror=t.onabort=()=>r(false)});
+let dl=null,openId=null,armed=null,selling=null;
+dl={save:({filename,data})=>{const a=el('a',{href:URL.createObjectURL(data),download:filename});a.click()}};
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+function el(tag,props,...kids){const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e}
+let show='sales';
+function graph(){
+ const y=Math.max(2027,d.getFullYear()),last=d.getFullYear()<y?0:d.getMonth(),src=(show==='sales'?S.sales:S.money)||{};
+ const v=Array.from({length:last+1},(_,m)=>src[y+'-'+m]||0),lo=Math.min(0,...v),hi=Math.max(show==='sales'?12:10,...v);
+ const X=i=>40+i*24.5,Y=n=>125-(n-lo)/(hi-lo)*110,fmt=n=>show==='sales'?n:(n<0?'-':'')+'£'+Math.round(Math.abs(n));
+ const txt=(x,yy,t,a)=>`<text x="${x}" y="${yy}" text-anchor="${a||'middle'}" font-size="11" fill="var(--soft)">${t}</text>`;
+ let s=[...new Set([lo,0,hi])].map(n=>`<path d="M34 ${Y(n)}H316" stroke="var(--line)"/>`+txt(30,Y(n)+4,fmt(n),'end')).join('');
+ if(show==='sales')s+=`<path d="M34 ${Y(12)}H316" stroke="var(--soft)" stroke-dasharray="4 4"/>`;
+ s+=[...'JFMAMJJASOND'].map((c,i)=>txt(X(i),143,c)).join('');
+ s+=`<polyline fill="none" stroke="var(--hi)" stroke-width="2.5" points="${v.map((n,i)=>X(i)+','+Y(n)).join(' ')}"/>`+v.map((n,i)=>`<circle cx="${X(i)}" cy="${Y(n)}" r="3.5" fill="var(--hi)"/>`).join('');
+ $('graph').innerHTML=s;
+ $('graph').setAttribute('aria-label',(show==='sales'?'Sales':'Profit')+' by month in '+y+': '+v.map(fmt).join(', '));
+ $('key').textContent=y+(show==='sales'?' · dashed line is your target of 12':' · profit per month');
+}
+for(const[id,k]of[['gs','sales'],['gp','money']])$(id).onclick=()=>{show=k;$('gs').setAttribute('aria-pressed',k==='sales');$('gp').setAttribute('aria-pressed',k!=='sales');graph()};
+function target(){
+ graph();
+ const c=S.sales[month]||0,left=Math.max(0,12-c),days=new Date(d.getFullYear(),d.getMonth()+1,0).getDate()-d.getDate()+1;
+ $('count').textContent=c;
+ $('rail').replaceChildren(...Array.from({length:12},(_,i)=>el('i',{className:i<c?'f':''})));
+ $('pace').textContent=left?`${days} day${days>1?'s':''} left including today`:'Target reached. Well done!';
+}
+const shapes={Bottoms:'M12 12h20l4 68H26l-4-46-4 46H8z',Tops:'M15 12q7 8 14 0l13 10-5 12-5-3v35H12V31l-5 3-5-12z',Jackets:'M15 12l7 9 7-9 10 7 4 49-7 1-3-35v42H11V34l-3 35-7-1 4-49z',Other:'M17 12h10l-2 18 15 50H4l15-50z'};
+const kind=x=>x.t||(/jogger|jean|trouser|skirt|short|sweatpant/i.test(x.n)?'Bottoms':/jacket|coat|parka|zip/i.test(x.n)?'Jackets':/top|shirt|hoodie|jumper|fleece|sweat|cami|cardigan|polo/i.test(x.n)?'Tops':'Other');
+function rack(n){
+ const k=n>=24?12:n>=15?7:Math.min(n,2);
+ $('rack').innerHTML=S.stock.slice(0,k).map(x=>'<span><svg viewBox="0 0 44 80" aria-hidden="true"><path d="M22 0v13" style="stroke:currentColor;stroke-width:2" fill="none"/><path fill="currentColor" d="'+shapes[kind(x)]+'"/></svg></span>').join('');
+ $('rack').setAttribute('aria-label',n+' items in stock');
+}
+function summary(){
+ const keys=[...new Set([...Object.keys(S.sales),'2027-0',month])].filter(k=>+k.split('-')[0]>=2027).sort((a,b)=>{const[x,y]=a.split('-'),[u,v]=b.split('-');return u-x||v-y});
+ $('sum').replaceChildren(...keys.map(k=>{const[y,m]=k.split('-'),c=S.sales[k]||0;
+  const v=S.money?.[k]||0;
+  return el('div',{className:'tag'},el('div',{className:'m'},el('span',{textContent:new Date(y,m,1).toLocaleDateString('en-GB',{month:'long',year:'numeric'})}),el('b',{textContent:c+' sold'+(c>=12?' ✓':''),style:'color:var(--hi)'})),el('div',{className:'s',textContent:'Profit: '+(v<0?'-':'')+'£'+Math.abs(v).toFixed(2)}))}));
+}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+ document.querySelectorAll('nav button').forEach(x=>{x.setAttribute('aria-current',x===b);$(x.dataset.t).hidden=x!==b});
+ summary();scrollTo(0,0);
+});
+function tasks(){
+ const done=S.done.day===day?S.done.list:[];
+ $('tasks').replaceChildren(...S.tasks.map(t=>{
+  const c=el('input',{type:'checkbox',checked:done.includes(t)});
+  c.onchange=()=>{S.done={day,list:c.checked?[...done,t]:done.filter(x=>x!==t)};save();tasks()};
+  const x=el('button',{textContent:'✕',ariaLabel:'Remove task '+t,style:'border:0;background:none;color:var(--soft);padding:.6rem',onclick:()=>{S.tasks=S.tasks.filter(y=>y!==t);save();tasks()}});
+  return el('div',{className:'tag row',style:'flex-wrap:nowrap'},el('label',{className:'t',style:'flex:1'},c,t),x)}));
+}
+function shrink(f){return new Promise((ok,no)=>{const u=URL.createObjectURL(f),i=new Image();i.onload=()=>{const k=Math.min(1,1200/Math.max(i.width,i.height)),c=el('canvas',{width:i.width*k,height:i.height*k});c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.8))};i.onerror=no;i.src=u})}
+function stock(){
+ const n=S.stock.length;$('n').textContent=n;rack(n);
+ alertLine(n<15?`Running low: ${n} left.`:'');
+ const u=S.stock.filter(x=>!x.l).length;$('unlisted').textContent=u?u+' still to list':'Everything is listed';
+ const f=$('find').value.toLowerCase();
+ $('stock').replaceChildren(...S.stock.filter(x=>(x.id+' '+x.n+' '+kind(x)).toLowerCase().includes(f.trim())).map(x=>{
+  const head=el('button',{textContent:x.n,style:'flex:1;min-width:0;text-align:left;border:0;padding:.2rem 0;background:none'});
+  head.onclick=()=>{openId=openId===x.id?null:x.id;armed=selling=null;stock()};
+  const card=el('div',{className:'tag'},el('div',{className:'m',style:'align-items:center;gap:.5rem'},head,el('span',{className:'badge'+(x.l?' on':''),textContent:x.l?'✓ Listed':'Not listed'})));
+  if(openId===x.id){
+   const ph=el('div',{className:'ph'});
+   getP(x.id).then(list=>list.forEach((src,i)=>{
+    const img=el('img',{src,alt:x.n+' photo '+(i+1)});
+    ph.append(img);
+    if(dl)img.onclick=async()=>{try{const b=await(await fetch(src).catch(()=>null))?.blob()||new Blob([Uint8Array.from(atob(src.split(',')[1]),c=>c.charCodeAt(0))],{type:'image/jpeg'});await dl.save({filename:x.id+'-'+(i+1)+'.jpg',data:b})}catch(e){}};
+   }));
+   const file=el('input',{type:'file',accept:'image/*',multiple:true,hidden:true});
+   file.onchange=async()=>{try{const add=[];for(const p of file.files)add.push(await shrink(p));if(await setP(x.id,[...await getP(x.id),...add]))stock();else alertLine('Photo didn’t save. Your phone may be full.')}catch(e){alertLine('That photo couldn’t be read. Try a JPG.')}};
+   const gone=async(sold,price)=>{if(sold){S.sales[month]=(S.sales[month]||0)+1;if(price&&x.cost){S.money=S.money||{};S.money[month]=(S.money[month]||0)+(+price)-(+x.cost)}}selling=null;S.stock=S.stock.filter(y=>y!==x);save();await setP(x.id);target();stock()};
+   const sold=el('button',{className:'go',textContent:'Mark as sold',onclick:()=>{selling=x.id;stock()}});
+   const del=el('button',{textContent:armed===x.id?'Tap again to delete':'Delete item',onclick:()=>{if(armed===x.id)gone(false);else{armed=x.id;stock()}}});
+   const pick=el('select',{ariaLabel:'Type of item'},...Object.keys(shapes).map(t=>el('option',{textContent:t})));pick.value=kind(x);pick.onchange=()=>{x.t=pick.value;save();stock()};
+   const cost=el('input',{type:'number',min:0,step:'0.01',inputMode:'decimal',placeholder:'Cost £',ariaLabel:'Cost in pounds',value:x.cost||''});
+   cost.onchange=()=>{x.cost=cost.value;save()};
+   const list=el('button',{textContent:x.l?'Mark as not listed':'Mark as listed',onclick:()=>{x.l=!x.l;save();stock()}});
+   card.append(el('div',{className:'row'},pick,cost,list),ph,el('div',{className:'s',textContent:'Tap or press and hold a photo to save it.'}),el('div',{className:'row'},el('label',{className:'file'},'Add photos',file),sold,del));
+   if(selling===x.id){const price=el('input',{type:'number',min:0,step:'0.01',inputMode:'decimal',placeholder:'Sold for £',ariaLabel:'Sale price in pounds'});
+    card.append(el('p',{textContent:'Are you sure you want to mark this as sold?'}),el('div',{className:'row'},price,el('button',{className:'yes',textContent:'Yes',onclick:()=>gone(true,price.value)}),el('button',{className:'no',textContent:'No',onclick:()=>{selling=null;stock()}})))}
+  }
+  return card}));
+}
+$('plus').onclick=()=>{S.sales[month]=(S.sales[month]||0)+1;save();target()};
+$('minus').onclick=()=>{S.sales[month]=Math.max(0,(S.sales[month]||0)-1);save();target()};
+$('addTask').onclick=()=>{const v=$('task').value.trim();if(v&&!S.tasks.includes(v)){S.tasks.push(v);$('task').value='';save();tasks()}};
+$('add').onclick=()=>{for(const v of $('name').value.split(',').map(s=>s.trim()).filter(Boolean)){const max=Math.max(0,...S.stock.map(x=>+x.id.slice(1)),S.last||0,seed.length);S.last=max+1;S.stock.unshift({id:'R'+S.last,n:v,t:$('type').value,cost:$('cost').value});openId='R'+S.last;}$('name').value='';$('cost').value='';save();stock()};
+$('find').oninput=stock;
+$('backup').onclick=async()=>{const photos={};for(const x of S.stock)photos[x.id]=await getP(x.id);
+ dl.save({filename:'rail-backup.json',data:new Blob([JSON.stringify({S,photos})],{type:'application/json'})});$('msg').textContent='Check the file is in your Downloads or Files.'};
+$('restore').onchange=async e=>{try{const b=JSON.parse(await e.target.files[0].text());if(!Array.isArray(b.S.stock))throw 0;
+ for(const x of b.S.stock)if(b.photos[x.id]?.length&&!await setP(x.id,b.photos[x.id]))throw 0;
+ S=b.S;save();target();tasks();stock();summary();$('msg').textContent='Backup restored.'}catch(x){$('msg').textContent='That backup couldn’t be restored.'}};
+target();tasks();open.then(stock);
+</script>
+</body>
+</html>
